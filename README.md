@@ -42,6 +42,9 @@ needs power, a network connection, and any required OS permissions.
 
 ## Install
 
+For an optional branded Windows x64 setup, see the
+[preview and build instructions](scripts/windows-setup/README.md).
+
 [Download an installer or portable build](https://allmystuff.works/download/)
 for Windows, macOS, or Linux. For macOS and Linux we recommend the terminal installer.
 
