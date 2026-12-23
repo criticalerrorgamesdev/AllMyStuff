@@ -29,6 +29,20 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() {
+    println!("cargo:rustc-check-cfg=cfg(cec_desktop_dock)");
+    if std::env::var("TARGET").as_deref() == Ok("x86_64-pc-windows-msvc") {
+        println!("cargo:rerun-if-changed=dock/Connector.cpp");
+        println!("cargo:rerun-if-changed=dock/WorkspacePin.h");
+        println!("cargo:rustc-cfg=cec_desktop_dock");
+        cc::Build::new()
+            .cpp(true)
+            .file("dock/Connector.cpp")
+            .define("UNICODE", None)
+            .define("_UNICODE", None)
+            .define("_WIN32_WINNT", "0x0A00")
+            .flags(["/std:c++20", "/EHsc", "/utf-8", "/permissive-"])
+            .compile("cec_connector");
+    }
     if let Err(e) = bundle_myownmesh_sidecar() {
         if env_flag("ALLMYSTUFF_REQUIRE_PINNED_MESH") {
             panic!("required pinned myownmesh sidecar could not be bundled: {e}");

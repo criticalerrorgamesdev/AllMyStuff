@@ -37,6 +37,12 @@ or terminal. Use **Sharing** or **Support** when someone else owns it.
 
 ## The main view
 
+On Windows x64, when a compatible [CEC workspace](CEC-WORKSPACE.md) is
+already installed, drag the grip beside the AllMyStuff logo onto another
+participating app. Drop on the left for a sidebar or at the top for tabs.
+Drag a tab away to separate the windows. The footer opens Performance.
+The AllMyStuff lock still applies, and other apps cannot approve requests.
+
 **Home** is the app launcher. Press **/** to search your apps, devices and files.
 Use the AllMyStuff logo to return Home. **Devices**, **Sharing** and **Settings**
 open in the main window. Use **Back** to return to the previous screen.

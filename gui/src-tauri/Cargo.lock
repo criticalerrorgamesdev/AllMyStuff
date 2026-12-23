@@ -147,6 +147,7 @@ dependencies = [
  "allmystuff-service",
  "allmystuff-updater",
  "base64 0.22.1",
+ "cc",
  "clipboard-win",
  "dirs 5.0.1",
  "gtk",

@@ -1,4 +1,10 @@
 <script lang="ts">
+  import { connectWorkspace } from "../workspace";
+  import { firstSecureFrame } from "../window-security";
+  import { performancePercent, performanceTrendValue } from "../performance";
+  import { humanBytes } from "../types";
+  import "../cds-frame.css";
+  import cdsIcon from "../cds/icon.png";
   import PinGuard from "./PinGuard.svelte";
   import { frame } from "../window-frame.svelte";
   import WindowControls from "./WindowControls.svelte";
@@ -193,6 +199,7 @@
 
   $effect(()=>permissions.watchExpiry());
   onMount(frame.connect);
+  onMount(() => mainWindow && isTauri() && !isMobile() ? connectWorkspace(firstSecureFrame) : undefined);
   onMount(() => {
     window.addEventListener("storage",permissions.sync);
     window.addEventListener("storage",appOptions.sync);
@@ -258,6 +265,9 @@
   const FIRST_RUN_KEY = "allmystuff.firstRunTour.v1";
   let setupOpen = $state(false);
   let setupConsidered = $state(false);
+  const cdsReading = $derived(performanceMonitor.history.at(-1));
+  const cpu = $derived(performanceTrendValue(cdsReading, "cpu", "allmystuff"));
+  const memory = $derived(performanceTrendValue(cdsReading, "memory", "allmystuff"));
   const previewSetup = !isTauri() && new URLSearchParams(window.location.search).get("onboarding") === "1";
 
   $effect(() => {
@@ -338,7 +348,7 @@
     void appVersion().then((v) => {
       if (v) {
         version = v;
-        if (mainWindow && !app.browserWorkspace) void setWindowTitle(`AllMyStuff ${v}`);
+        if (mainWindow && !app.browserWorkspace) void setWindowTitle("AllMyStuff");
       }
     });
     if (app.browserWorkspace) return;
@@ -439,6 +449,7 @@
   <header class="topbar" class:browser-topbar={!!app.browserWorkspace} class:framed={frame.visible} data-tauri-drag-region={frame.drag}>
     <div class="brand" data-tauri-drag-region={frame.deepDrag}>
       <button class="home" title="Home" aria-label="Home" onclick={() => app.openTask("home", "launcher")}>
+      <img class="cds-icon" src={cdsIcon} alt="" draggable="false" />
       <svg class="logo" viewBox="0 0 256 256" aria-hidden="true">
         <g stroke="currentColor" stroke-width="13" fill="none" stroke-linecap="round">
           <path d="M128 74 L77 165 M128 74 L181 160 M77 165 L181 160" />
@@ -450,7 +461,7 @@
       </button>
       <div class="brandtext">
         <div class="name">
-          AllMyStuff{#if version}<span class="ver" title="Running version">v{version}</span>{/if}
+          AllMy<span class="cds-accent">Stuff</span>{#if version}<span class="ver" title="Running version">v{version}</span>{/if}
         </div>
         <div class="tag">everything you own, wired together</div>
       </div>
@@ -526,6 +537,18 @@
     </TasksWorkspace>
     {#if !app.settingsOpen}<RoomPanel />{/if}
   </main>
+  {#if mainWindow && !app.browserWorkspace}
+    <footer class="cds-footer">
+      <span class="version">{version ? "v" + version : "AllMyStuff"}</span>
+      <button type="button" onclick={() => app.openTask("performance")}
+        title="Open Performance for AllMyStuff and its components">
+        <span>Combined</span>
+        <span>CPU <b>{performancePercent(cpu)}</b></span>
+        <span>RAM <b>{memory === null ? "—" : humanBytes(memory)}</b></span>
+        <span aria-label="Open Performance">ⓘ</span>
+      </button>
+    </footer>
+  {/if}
 
   {#if setupOpen}
     <FleetSetup close={closeSetup} />

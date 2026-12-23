@@ -1,0 +1,6 @@
+{
+  "icon": "apps",
+  "title": "Group AllMyStuff with compatible CEC windows",
+  "detail": "On Windows x64 with the matching CEC workspace installed, drag the grip onto another app to group windows in a sidebar or tabs.",
+  "platform": "desktop"
+}

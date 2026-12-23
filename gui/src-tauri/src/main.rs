@@ -75,6 +75,28 @@ mod site_mapping;
 mod traffic_capture;
 #[cfg(windows)]
 mod webview_memory;
+#[cfg(cec_desktop_dock)]
+mod dock;
+
+#[tauri::command]
+fn workspace_mode(window: tauri::WebviewWindow) -> (&'static str, u32) {
+    #[cfg(cec_desktop_dock)]
+    if window.label() == "main" {
+        return dock::mode();
+    }
+    let _ = window;
+    ("none", 0)
+}
+
+#[tauri::command]
+fn workspace_ready(window: tauri::WebviewWindow) {
+    #[cfg(cec_desktop_dock)]
+    if window.label() == "main" {
+        dock::ready(window.app_handle());
+    }
+    let _ = window;
+}
+
 mod window_behavior;
 mod window_frame;
 mod window_routes;
@@ -4958,9 +4980,12 @@ async fn mesh_identity_set_label(
 // ---- self-update (AllMyStuff's own updater, not the daemon's) ----------
 
 #[tauri::command]
-async fn update_status() -> Result<Value, String> {
-    serde_json::to_value(allmystuff_updater::status().map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())
+async fn update_status(app: tauri::AppHandle) -> Result<Value, String> {
+    let status = allmystuff_updater::status().map_err(|e| e.to_string())?;
+    #[cfg(cec_desktop_dock)]
+    dock::update_status(&app, status.staged_version.is_some());
+    let _ = app;
+    serde_json::to_value(status).map_err(|e| e.to_string())
 }
 
 /// Every independently replaceable part of the local install. Runtime RPCs
@@ -5078,16 +5103,28 @@ async fn component_repair(state: State<'_, AppState>, component: String) -> Resu
 }
 
 #[tauri::command]
-async fn update_check() -> Result<Value, String> {
-    let outcome = allmystuff_updater::check_now(true)
-        .await
-        .map_err(|e| e.to_string())?;
+async fn update_check(app: tauri::AppHandle) -> Result<Value, String> {
+    let outcome = allmystuff_updater::check_now(true).await;
+    #[cfg(cec_desktop_dock)]
+    if matches!(
+        &outcome,
+        Ok(allmystuff_updater::CheckOutcome::Staged { .. })
+    ) {
+        dock::update_status(&app, true);
+    }
+    let _ = app;
+    let outcome = outcome.map_err(|e| e.to_string())?;
     serde_json::to_value(outcome).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn update_apply() -> Result<Value, String> {
+async fn update_apply(app: tauri::AppHandle) -> Result<Value, String> {
     let applied = allmystuff_updater::apply_now().map_err(|e| e.to_string())?;
+    #[cfg(cec_desktop_dock)]
+    if applied.is_some() {
+        dock::applied(&app);
+    }
+    let _ = app;
     Ok(json!({ "applied": applied }))
 }
 
@@ -5105,6 +5142,8 @@ async fn update_relaunch(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 fn relaunch_updated_app(app: tauri::AppHandle, changed: bool) -> Result<(), String> {
+    #[cfg(cec_desktop_dock)]
+    dock::restarting(&app, changed);
     #[cfg(target_os = "macos")]
     if changed {
         // launchd caches a lightweight code requirement for a LaunchAgent's
@@ -5933,6 +5972,20 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
 
 /// Bring the main window back from the tray (or a minimized state) and focus it.
 fn reveal_main_window(app: &tauri::AppHandle) {
+    #[cfg(cec_desktop_dock)]
+    {
+        let handle = app.clone();
+        if app
+            .run_on_main_thread(move || {
+                dock::reveal_parked();
+                show_main_window(&handle);
+                restore_performance_window(&handle);
+            })
+            .is_ok()
+        {
+            return;
+        }
+    }
     show_main_window(app);
     restore_performance_window(app);
 }
@@ -6009,6 +6062,8 @@ fn apply_startup_behavior(app: &tauri::AppHandle) {
     #[cfg(not(target_os = "macos"))]
     let show_after_update = false;
     let start_hidden = launched_minimized && wb.start_minimized() && !show_after_update;
+    #[cfg(cec_desktop_dock)]
+    let start_hidden = start_hidden || dock::resuming();
     if start_hidden {
         tracing::info!("starting minimized to the tray (login item)");
         #[cfg(windows)]
@@ -6627,6 +6682,8 @@ fn main() {
             mesh_roster_remove,
             mesh_roster_list,
             mesh_identity_set_label,
+            workspace_mode,
+            workspace_ready,
             update_status,
             component_status,
             component_repair,
@@ -6654,6 +6711,8 @@ fn main() {
             autostart_set,
         ])
         .setup(move |app| {
+            #[cfg(cec_desktop_dock)]
+            dock::attach(app.handle());
             // The tray icon is what keeps AllMyStuff reachable once "Always On"
             // hides its window to the notification area / menu bar.
             if let Err(e) = build_tray(app.handle()) {
@@ -6851,6 +6910,10 @@ fn main() {
             // an app that *was* checking look like one that never did.
             let update_handle = app.handle().clone();
             tauri::async_runtime::spawn(allmystuff_updater::tick_forever_notify(move |outcome| {
+                #[cfg(cec_desktop_dock)]
+                if matches!(outcome, allmystuff_updater::CheckOutcome::Staged { .. }) {
+                    dock::update_status(&update_handle, true);
+                }
                 match serde_json::to_value(outcome) {
                     Ok(payload) => {
                         if let Err(e) = update_handle.emit("update://checked", payload) {
