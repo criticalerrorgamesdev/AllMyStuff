@@ -8,6 +8,8 @@ The workspace receives the product title, icon, layout and visible update state.
 
 The handoff waits for the existing PIN guard to signal a safe screen. Popouts, remote screens and terminal windows do not attach.
 
+The Windows connector targets Dock-52380e6a454e58abcdb1c221. Grouped windows use one native outline, 6 DIP resize edges and the monitor work area when maximized. The WebView uses physical frame metrics converted once at the display scale. The shared 38 DIP footer stays outside the scrolling body and blends into the sidebar. The main app stays independent when the matching component is missing.
+
 ## Local checks
 
 Run these commands from `gui` with the project dependencies, CMake and Visual Studio 2022 installed.
