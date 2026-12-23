@@ -59,6 +59,8 @@ mod backend_recovery;
 mod chat_files;
 mod chat_video;
 mod console_window;
+#[cfg(cec_desktop_dock)]
+mod dock;
 #[allow(dead_code)] // parsers for the other desktop OSes are exercised by this module's tests
 mod host_wifi;
 mod local_file_operations;
@@ -75,8 +77,6 @@ mod site_mapping;
 mod traffic_capture;
 #[cfg(windows)]
 mod webview_memory;
-#[cfg(cec_desktop_dock)]
-mod dock;
 
 #[tauri::command]
 fn workspace_mode(window: tauri::WebviewWindow) -> (&'static str, u32) {
